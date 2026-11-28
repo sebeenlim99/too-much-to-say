@@ -101,6 +101,12 @@ input[type=range]{flex:1;accent-color:var(--ink);height:32px}
 #selbox .row button{flex:1 1 0;padding:0 8px;white-space:nowrap}
 .hide{display:none!important}
 #tabs{display:none}
+#inapp{position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--ink);color:var(--paper);font-size:13px;flex:none}
+#inapp span{flex:1}
+#inapp button{min-height:34px;padding:0 10px;font-size:13px;background:var(--hi);color:var(--ink)}
+#inapp button::before{display:none}
+#inapp #inappx{background:transparent;color:var(--paper);padding:0 6px}
+#inapp.hide{display:none}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px) rotate(-1deg);opacity:0;transition:.25s;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 16px;font-size:15px;pointer-events:none;z-index:9;max-width:calc(100vw - 32px);text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0) rotate(-1deg)}
 #modal{position:fixed;inset:0;background:rgba(29,29,27,.7);display:flex;align-items:center;justify-content:center;padding:16px;z-index:8}
@@ -139,6 +145,7 @@ body.mini aside{display:none}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter></svg>
 <div id="bgw" aria-hidden="true"><div id="bgp"></div></div>
+<div id="inapp" class="hide"><span>앱 안 브라우저에서는 저장이 안 될 수 있어요.</span><button id="inappgo">다른 브라우저로 열기</button><button id="inappx" aria-label="닫기">✕</button></div>
 <header>
   <div><span class="chip">굳이굳이 #2</span><h1>사진에하고싶은말이많아만들었습니다</h1><p class="en">too much to say</p></div>
   <p class="safe">사진은 서버에 올라가지 않고, 내 기기 안에서만 편집돼요.</p>
@@ -200,7 +207,7 @@ body.mini aside{display:none}
   <button class="tb-save save" data-i="save">저장</button>
 </nav>
 <div id="toast" role="status"></div>
-<div id="modal" class="hide"><div class="box"><img id="mimg" alt="완성된 이미지"><p class="hint">이미지를 길게 누르거나 마우스 오른쪽 버튼을 눌러 저장하세요.</p><div class="row"><a class="btn main" id="mlink" download="too-much-to-say.png">다운로드</a><button id="mclose">닫기</button></div></div></div>
+<div id="modal" class="hide"><div class="box"><img id="mimg" alt="완성된 이미지"><p class="hint" id="mtip">이미지를 길게 누르거나 마우스 오른쪽 버튼을 눌러 저장하세요.</p><div class="row"><a class="btn main" id="mlink" download="too-much-to-say.png">다운로드</a><button class="main hide" id="mout" style="background:var(--ink);color:var(--paper)">다른 브라우저로 열기</button><button id="mclose">닫기</button></div></div></div>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
@@ -448,16 +455,17 @@ async function loadFile(f){
 function setBg(){try{const k=Math.min(1,240/Math.max(img.width,img.height)),c=mk(Math.max(1,Math.round(img.width*k)),Math.max(1,Math.round(img.height*k)));c.getContext('2d').drawImage(img,0,0,c.width,c.height);const b=$('#bgp');b.style.backgroundImage=`url(${c.toDataURL('image/jpeg',.8)})`;b.classList.add('on')}catch(_){}}
 let dl=null;
 try{const u=window.claude&&window.claude.use?window.claude.use('downloads'):null;if(u)u.then(d=>{dl=d}).catch(()=>{})}catch(_){}
-function showModal(blob){const u=URL.createObjectURL(blob);$('#mimg').src=u;$('#mlink').href=u;$('#modal').classList.remove('hide')}
+const UA=navigator.userAgent,inKakao=/KAKAOTALK/i.test(UA),inApp=inKakao||/Instagram|FBAN|FBAV|NAVER\(|Line\/|everytimeApp|DaumApps/i.test(UA),isAndroid=/Android/i.test(UA);
+function openOutside(){const url=location.href;if(inKakao){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(url);return}if(isAndroid){location.href='intent://'+url.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end';return}toast('오른쪽 위 메뉴에서 \'다른 브라우저로 열기\'를 눌러주세요')}
+function showModal(blob){const r=new FileReader();r.onload=()=>{$('#mimg').src=r.result;$('#mlink').href=r.result;$('#mlink').classList.toggle('hide',inApp);$('#mout').classList.toggle('hide',!inApp);$('#mtip').textContent=inApp?'앱 안 브라우저에서는 바로 저장이 안 돼요. 이미지를 길게 눌러 저장하거나, 다른 브라우저로 열어서 다시 저장해 주세요.':'이미지를 길게 누르거나 마우스 오른쪽 버튼을 눌러 저장하세요.';$('#modal').classList.remove('hide')};r.readAsDataURL(blob)}
+if(inApp&&window.self===window.top){$('#inapp').classList.remove('hide')}
 async function exportPng(){
   if(empty()){toast('먼저 사진을 불러와 주세요');return}
   const c=mk(W,H);comp(c.getContext('2d'),false);const blob=await new Promise(r=>c.toBlob(r,'image/png'));
   if(!blob){toast('이미지를 만들지 못했어요');return}
   const name=`too-much-to-say-${ratio.replace(':','x')}.png`;
   if(dl){try{await dl.save({filename:name,data:blob});toast('이미지를 저장했어요');return}catch(e){const k=e&&e.code;if(k==='declined'){toast('저장을 취소했어요');return}if(k==='rate_limited'){toast('잠시 후 다시 시도해 주세요');return}}}
-  if(window.self===window.top){
-    const f=new File([blob],name,{type:'image/png'});
-    if(mq.matches&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==='AbortError')return}}
+  if(window.self===window.top&&!inApp){
     const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('이미지를 저장했어요');return}
   showModal(blob);
 }
@@ -492,6 +500,7 @@ $('#zpct').addEventListener('click',()=>{vz=1;vx=vy=0;applyView()});
 $('#zhand').addEventListener('click',()=>{pan=!pan;applyView();toast(pan?'화면 이동 모드예요. 드래그해서 확대한 화면을 옮겨보세요':'화면 이동 모드를 껐어요')});
 view.addEventListener('wheel',e=>{if(empty())return;e.preventDefault();const q=vpt(e);zoomAt(q.x,q.y,vz*Math.exp(-e.deltaY*.0018))},{passive:false});
 addEventListener('keyup',e=>{if(e.key===' '){spaceDown=false;applyView()}});
+$('#inappgo').addEventListener('click',openOutside);$('#inappx').addEventListener('click',()=>{$('#inapp').classList.add('hide');requestAnimationFrame(()=>{fit();fitTitle()})});$('#mout').addEventListener('click',openOutside);
 $('#mclose').addEventListener('click',()=>$('#modal').classList.add('hide'));
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;if(b.dataset.tab===curTab&&!document.body.classList.contains('mini')){document.body.classList.add('mini');b.classList.remove('on');requestAnimationFrame(fit)}else showTab(b.dataset.tab)});
 document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT')return;if(e.key===' '){e.preventDefault();if(!spaceDown){spaceDown=true;applyView()}return}if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();delSel()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo()}});
